@@ -1,0 +1,617 @@
+(() => {
+  // DOM Elements
+  const gateModal = document.getElementById('gate-modal');
+  const gateForm = document.getElementById('gate-form');
+  const nameInput = document.getElementById('player-name-input');
+  const gateBibiWrap = document.getElementById('gate-bibi-wrap');
+  const gateBibiCanvas = document.getElementById('gate-bibi-canvas');
+  const gateSpeech = document.getElementById('gate-speech');
+  const gateAttempts = document.getElementById('gate-attempts');
+  const appEl = document.getElementById('app');
+
+  const welcomeUserEl = document.getElementById('welcome-user');
+  const musicToggleBtn = document.getElementById('music-toggle');
+  const ttsToggleBtn = document.getElementById('tts-toggle');
+
+  const btnModeAI = document.getElementById('btn-mode-ai');
+  const btnModeLocal = document.getElementById('btn-mode-local');
+  const btnModeOnline = document.getElementById('btn-mode-online');
+  const onlineBox = document.getElementById('online-box');
+  const btnHost = document.getElementById('btn-host');
+  const hostCodeBox = document.getElementById('host-code-box');
+  const roomCodeDisplay = document.getElementById('room-code-display');
+  const btnCopyCode = document.getElementById('btn-copy-code');
+  const joinCodeInput = document.getElementById('join-code-input');
+  const btnJoin = document.getElementById('btn-join');
+  const netStatusEl = document.getElementById('net-status');
+
+  const p1LabelEl = document.getElementById('p1-label');
+  const p2LabelEl = document.getElementById('p2-label');
+  const p1ScoreEl = document.getElementById('p1-score');
+  const p2ScoreEl = document.getElementById('p2-score');
+  const rallyCountEl = document.getElementById('rally-count');
+  const bestRallyEl = document.getElementById('best-rally');
+  const leaderboardList = document.getElementById('leaderboard-list');
+
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  const sermonOverlay = document.getElementById('sermon-overlay');
+  const sermonTextEl = document.getElementById('sermon-text');
+  const btnStart = document.getElementById('btn-start');
+  const btnReset = document.getElementById('btn-reset');
+
+  // Gate state
+  let wrongAttempts = 0;
+  let gateBibiState = { isSpeaking: false, faceMode: 'normal', mouthOpen: 0 };
+  let playerName = 'Martin Hoxter';
+
+  // Game state
+  let mode = 'ai'; // 'ai' | 'local' | 'online'
+  let running = false;
+  let sermonPaused = false;
+  let rally = 0;
+  let bestRally = Number(localStorage.getItem('shabbat_best_rally') || 0);
+  bestRallyEl.textContent = bestRally;
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const PADDLE_W = 16;
+  const PADDLE_H = 104;
+
+  const state = {
+    p1Y: H / 2 - PADDLE_H / 2,
+    p2Y: H / 2 - PADDLE_H / 2,
+    p1Score: 0,
+    p2Score: 0,
+    ballX: W / 2,
+    ballY: H / 2,
+    ballVX: 6.5,
+    ballVY: 4.2,
+    ballR: 11,
+    trail: [],
+    particles: [],
+    shake: 0
+  };
+
+  const bibiState = {
+    isSpeaking: false,
+    faceMode: 'normal',
+    modeTimer: 0,
+    mouthOpen: 0,
+    quip: '',
+    quipTimer: 0
+  };
+
+  const keys = {};
+  window.addEventListener('keydown', (e) => { keys[e.key] = true; });
+  window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleY = H / rect.height;
+    const my = (e.clientY - rect.top) * scaleY;
+    if (mode === 'online' && ShabbatNet.getRole() === 'guest') {
+      state.p2Y = Math.max(10, Math.min(H - PADDLE_H - 10, my - PADDLE_H / 2));
+    } else {
+      state.p1Y = Math.max(10, Math.min(H - PADDLE_H - 10, my - PADDLE_H / 2));
+    }
+  });
+
+  // Gate animation loop
+  function renderGateBibi() {
+    if (gateModal.classList.contains('hidden')) return;
+    const gctx = gateBibiCanvas.getContext('2d');
+    gctx.clearRect(0, 0, gateBibiCanvas.width, gateBibiCanvas.height);
+    BibiRenderer.drawSouthParkBibi(gctx, 100, 130, 105, gateBibiState);
+    requestAnimationFrame(renderGateBibi);
+  }
+  renderGateBibi();
+
+  // Name Gate Submit
+  gateForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    ShabbatAudio.ensureCtx();
+    const val = nameInput.value.trim();
+    if (!val) return;
+
+    if (val.toLowerCase().includes('hoxter')) {
+      playerName = val;
+      gateModal.classList.add('hidden');
+      appEl.classList.remove('hidden');
+      welcomeUserEl.textContent = `✡ ${playerName}`;
+      p1LabelEl.textContent = playerName;
+      ShabbatAudio.startKlezmer();
+      const greet = `Shabbat Shalom, ${playerName}! Welcome to the Shabbat Pong Arena!`;
+      bibiState.quip = 'Shabbat Shalom, Hoxter!';
+      bibiState.quipTimer = 3.5;
+      ShabbatAudio.speak(
+        greet,
+        () => { bibiState.isSpeaking = true; },
+        () => { bibiState.isSpeaking = false; }
+      );
+      renderLeaderboard();
+    } else {
+      wrongAttempts++;
+      gateBibiWrap.classList.remove('hidden');
+      ShabbatAudio.playReject();
+
+      let msg = '';
+      if (wrongAttempts >= 3) {
+        gateBibiState.faceMode = 'spin';
+        msg = `Three strikes, ${val}! You are out of the coalition! Security is escorting you straight to the falafel stand!`;
+        gateAttempts.textContent = `Attempts: ${wrongAttempts} — Coalition Access Denied!`;
+      } else {
+        gateBibiState.faceMode = BibiRenderer.randomMode();
+        msg = `I cannot validate "${val}"! Only a Hoxter may enter this VIP Shabbat game!`;
+        gateAttempts.textContent = `Strike ${wrongAttempts} of 3 — Must contain "Hoxter"`;
+      }
+      gateSpeech.textContent = msg;
+      ShabbatAudio.speak(
+        msg,
+        () => { gateBibiState.isSpeaking = true; },
+        () => { gateBibiState.isSpeaking = false; gateBibiState.faceMode = 'normal'; }
+      );
+    }
+  });
+
+  // Audio toggles
+  musicToggleBtn.addEventListener('click', () => {
+    const on = ShabbatAudio.toggleMusic();
+    musicToggleBtn.textContent = `🎵 Klezmer: ${on ? 'ON' : 'OFF'}`;
+  });
+  ttsToggleBtn.addEventListener('click', () => {
+    const on = ShabbatAudio.toggleTTS();
+    ttsToggleBtn.textContent = `🗣️ Bibi TTS: ${on ? 'ON' : 'OFF'}`;
+  });
+
+  // Mode selection
+  function setMode(newMode) {
+    mode = newMode;
+    [btnModeAI, btnModeLocal, btnModeOnline].forEach((b) => b.classList.remove('active'));
+    if (mode === 'ai') {
+      btnModeAI.classList.add('active');
+      onlineBox.classList.add('hidden');
+      p2LabelEl.textContent = 'Bibi Bot';
+      ShabbatNet.disconnect();
+    } else if (mode === 'local') {
+      btnModeLocal.classList.add('active');
+      onlineBox.classList.add('hidden');
+      p2LabelEl.textContent = 'Player 2';
+      ShabbatNet.disconnect();
+    } else {
+      btnModeOnline.classList.add('active');
+      onlineBox.classList.remove('hidden');
+      p2LabelEl.textContent = 'Remote Hoxter';
+    }
+    resetMatch();
+  }
+
+  btnModeAI.addEventListener('click', () => setMode('ai'));
+  btnModeLocal.addEventListener('click', () => setMode('local'));
+  btnModeOnline.addEventListener('click', () => setMode('online'));
+
+  // Online Networking
+  ShabbatNet.init({
+    onStatus: (msg) => { netStatusEl.textContent = msg; },
+    onConnected: (role) => {
+      if (role === 'host') {
+        p1LabelEl.textContent = playerName;
+      } else {
+        p2LabelEl.textContent = playerName;
+      }
+    },
+    onData: (data) => {
+      if (data.type === 'hello') {
+        if (ShabbatNet.getRole() === 'host') p2LabelEl.textContent = data.name;
+        else p1LabelEl.textContent = data.name;
+      } else if (data.type === 'paddle' && ShabbatNet.getRole() === 'host') {
+        state.p2Y = data.y;
+      } else if (data.type === 'state' && ShabbatNet.getRole() === 'guest') {
+        state.p1Y = data.p1Y;
+        state.ballX = data.ballX;
+        state.ballY = data.ballY;
+        state.p1Score = data.p1Score;
+        state.p2Score = data.p2Score;
+        rally = data.rally;
+        updateScoreUI();
+      } else if (data.type === 'hit') {
+        triggerHitEffects(data.x, data.y);
+      } else if (data.type === 'sermon') {
+        showSermon(data.text);
+      }
+    }
+  });
+
+  btnHost.addEventListener('click', () => {
+    ShabbatNet.hostRoom(playerName, (code) => {
+      hostCodeBox.classList.remove('hidden');
+      roomCodeDisplay.textContent = code;
+    });
+  });
+
+  btnCopyCode.addEventListener('click', () => {
+    navigator.clipboard?.writeText(roomCodeDisplay.textContent);
+    btnCopyCode.textContent = 'Copied!';
+    setTimeout(() => { btnCopyCode.textContent = 'Copy'; }, 1500);
+  });
+
+  btnJoin.addEventListener('click', () => {
+    const code = joinCodeInput.value.trim();
+    if (code) ShabbatNet.joinRoom(code, playerName);
+  });
+
+  // Leaderboard
+  function saveLeaderboard(winnerName, score) {
+    const list = JSON.parse(localStorage.getItem('shabbat_leaderboard') || '[]');
+    list.push({ name: winnerName, score, date: new Date().toLocaleDateString() });
+    list.sort((a, b) => b.score - a.score);
+    localStorage.setItem('shabbat_leaderboard', JSON.stringify(list.slice(0, 8)));
+    renderLeaderboard();
+  }
+
+  function renderLeaderboard() {
+    const list = JSON.parse(localStorage.getItem('shabbat_leaderboard') || '[]');
+    if (list.length === 0) {
+      leaderboardList.innerHTML = '<li><span>No matches yet</span><span>Play!</span></li>';
+      return;
+    }
+    leaderboardList.innerHTML = list
+      .map((item, idx) => `<li><span>#${idx + 1} ${item.name}</span><strong>${item.score} pts</strong></li>`)
+      .join('');
+  }
+
+  function updateScoreUI() {
+    p1ScoreEl.textContent = state.p1Score;
+    p2ScoreEl.textContent = state.p2Score;
+    rallyCountEl.textContent = rally;
+    if (rally > bestRally) {
+      bestRally = rally;
+      bestRallyEl.textContent = bestRally;
+      localStorage.setItem('shabbat_best_rally', String(bestRally));
+    }
+  }
+
+  function spawnParticles(x, y, color, count = 22) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 2 + Math.random() * 7;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 1,
+        color,
+        size: 3 + Math.random() * 4
+      });
+    }
+  }
+
+  function triggerHitEffects(x, y) {
+    ShabbatAudio.playHit();
+    state.shake = 9;
+    spawnParticles(x, y, '#ffd700', 14);
+    spawnParticles(x, y, '#3b82f6', 14);
+    bibiState.faceMode = BibiRenderer.randomMode();
+    bibiState.modeTimer = 0;
+    bibiState.mouthOpen = 1;
+    bibiState.quip = BibiRenderer.randomQuip();
+    bibiState.quipTimer = 1.8;
+  }
+
+  function showSermon(text) {
+    sermonPaused = true;
+    sermonOverlay.classList.remove('hidden');
+    sermonTextEl.textContent = text;
+    bibiState.faceMode = 'normal';
+    ShabbatAudio.speak(
+      text,
+      () => { bibiState.isSpeaking = true; },
+      () => {
+        bibiState.isSpeaking = false;
+        sermonOverlay.classList.add('hidden');
+        sermonPaused = false;
+      }
+    );
+    // Safety fallback unpause after 4.5s
+    setTimeout(() => {
+      sermonOverlay.classList.add('hidden');
+      sermonPaused = false;
+      bibiState.isSpeaking = false;
+    }, 4500);
+  }
+
+  function resetBall(dir = 1) {
+    state.ballX = W / 2;
+    state.ballY = H / 2;
+    state.ballVX = dir * 6.5;
+    state.ballVY = (Math.random() > 0.5 ? 1 : -1) * (3 + Math.random() * 3);
+    state.trail = [];
+    rally = 0;
+    updateScoreUI();
+  }
+
+  function resetMatch() {
+    running = false;
+    sermonPaused = false;
+    sermonOverlay.classList.add('hidden');
+    state.p1Score = 0;
+    state.p2Score = 0;
+    resetBall(1);
+    updateScoreUI();
+  }
+
+  btnStart.addEventListener('click', () => {
+    ShabbatAudio.ensureCtx();
+    running = true;
+  });
+  btnReset.addEventListener('click', resetMatch);
+
+  // Draw Menorah decoration on canvas
+  function drawMenorah(x, y, scale, t) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = 3;
+
+    // Base & stem
+    ctx.beginPath();
+    ctx.moveTo(-18, 30);
+    ctx.lineTo(18, 30);
+    ctx.moveTo(0, 30);
+    ctx.lineTo(0, -18);
+    ctx.stroke();
+
+    // 6 curved branches + center
+    [-24, -16, -8, 8, 16, 24].forEach((bx) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.quadraticCurveTo(bx, 12, bx, -12);
+      ctx.stroke();
+    });
+
+    // Flickering flames
+    [-24, -16, -8, 0, 8, 16, 24].forEach((bx, i) => {
+      const fy = bx === 0 ? -22 : -16;
+      const flicker = Math.sin(t * 0.012 + i) * 2;
+      ctx.fillStyle = '#ff9800';
+      ctx.beginPath();
+      ctx.ellipse(bx + flicker * 0.3, fy, 3, 6 + flicker * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff59d';
+      ctx.beginPath();
+      ctx.arc(bx, fy + 1, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.restore();
+  }
+
+  // Main Update & Render Loop
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    // Timers
+    if (bibiState.quipTimer > 0) bibiState.quipTimer -= dt;
+    if (bibiState.mouthOpen > 0) bibiState.mouthOpen = Math.max(0, bibiState.mouthOpen - dt * 3.5);
+    bibiState.modeTimer += dt;
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+
+    // Controls
+    const pSpeed = 9;
+    if (mode === 'online' && ShabbatNet.getRole() === 'guest') {
+      if (keys['w'] || keys['W'] || keys['ArrowUp']) state.p2Y -= pSpeed;
+      if (keys['s'] || keys['S'] || keys['ArrowDown']) state.p2Y += pSpeed;
+      state.p2Y = Math.max(10, Math.min(H - PADDLE_H - 10, state.p2Y));
+      if (ShabbatNet.isConnected()) ShabbatNet.send({ type: 'paddle', y: state.p2Y });
+    } else {
+      if (keys['w'] || keys['W']) state.p1Y -= pSpeed;
+      if (keys['s'] || keys['S']) state.p1Y += pSpeed;
+      state.p1Y = Math.max(10, Math.min(H - PADDLE_H - 10, state.p1Y));
+
+      if (mode === 'local') {
+        if (keys['ArrowUp']) state.p2Y -= pSpeed;
+        if (keys['ArrowDown']) state.p2Y += pSpeed;
+        state.p2Y = Math.max(10, Math.min(H - PADDLE_H - 10, state.p2Y));
+      } else if (mode === 'ai' && running && !sermonPaused) {
+        const targetY = state.ballY - PADDLE_H / 2;
+        const diff = targetY - state.p2Y;
+        state.p2Y += Math.sign(diff) * Math.min(Math.abs(diff), 6.2);
+        state.p2Y = Math.max(10, Math.min(H - PADDLE_H - 10, state.p2Y));
+      }
+    }
+
+    // Physics (Host or Local/AI)
+    const isAuthoritative = mode !== 'online' || ShabbatNet.getRole() !== 'guest';
+    if (running && !sermonPaused && isAuthoritative) {
+      state.ballX += state.ballVX;
+      state.ballY += state.ballVY;
+
+      state.trail.push({ x: state.ballX, y: state.ballY });
+      if (state.trail.length > 14) state.trail.shift();
+
+      // Top / bottom bounce
+      if (state.ballY - state.ballR < 8) {
+        state.ballY = 8 + state.ballR;
+        state.ballVY *= -1;
+        ShabbatAudio.playWall();
+      } else if (state.ballY + state.ballR > H - 8) {
+        state.ballY = H - 8 - state.ballR;
+        state.ballVY *= -1;
+        ShabbatAudio.playWall();
+      }
+
+      // Left paddle
+      if (
+        state.ballVX < 0 &&
+        state.ballX - state.ballR <= 34 + PADDLE_W &&
+        state.ballX + state.ballR >= 34 &&
+        state.ballY >= state.p1Y - 6 &&
+        state.ballY <= state.p1Y + PADDLE_H + 6
+      ) {
+        const rel = (state.ballY - (state.p1Y + PADDLE_H / 2)) / (PADDLE_H / 2);
+        state.ballVX = Math.min(17, Math.abs(state.ballVX) * 1.08);
+        state.ballVY = rel * 8.5 + (Math.random() - 0.5) * 1.5;
+        state.ballX = 34 + PADDLE_W + state.ballR;
+        rally++;
+        updateScoreUI();
+        triggerHitEffects(state.ballX, state.ballY);
+        if (mode === 'online') ShabbatNet.send({ type: 'hit', x: state.ballX, y: state.ballY });
+      }
+
+      // Right paddle
+      if (
+        state.ballVX > 0 &&
+        state.ballX + state.ballR >= W - 34 - PADDLE_W &&
+        state.ballX - state.ballR <= W - 34 &&
+        state.ballY >= state.p2Y - 6 &&
+        state.ballY <= state.p2Y + PADDLE_H + 6
+      ) {
+        const rel = (state.ballY - (state.p2Y + PADDLE_H / 2)) / (PADDLE_H / 2);
+        state.ballVX = -Math.min(17, Math.abs(state.ballVX) * 1.08);
+        state.ballVY = rel * 8.5 + (Math.random() - 0.5) * 1.5;
+        state.ballX = W - 34 - PADDLE_W - state.ballR;
+        rally++;
+        updateScoreUI();
+        triggerHitEffects(state.ballX, state.ballY);
+        if (mode === 'online') ShabbatNet.send({ type: 'hit', x: state.ballX, y: state.ballY });
+      }
+
+      // Scoring
+      if (state.ballX < 0 || state.ballX > W) {
+        if (state.ballX < 0) state.p2Score++;
+        else state.p1Score++;
+        ShabbatAudio.playScore();
+        updateScoreUI();
+
+        if (state.p1Score >= 7 || state.p2Score >= 7) {
+          const winner = state.p1Score >= 7 ? p1LabelEl.textContent : p2LabelEl.textContent;
+          saveLeaderboard(winner, Math.max(state.p1Score, state.p2Score));
+        }
+
+        const sermon = BibiRenderer.randomSermon();
+        showSermon(sermon);
+        if (mode === 'online') ShabbatNet.send({ type: 'sermon', text: sermon });
+        resetBall(state.ballX < 0 ? 1 : -1);
+      }
+
+      if (mode === 'online' && ShabbatNet.isConnected()) {
+        ShabbatNet.send({
+          type: 'state',
+          p1Y: state.p1Y,
+          ballX: state.ballX,
+          ballY: state.ballY,
+          p1Score: state.p1Score,
+          p2Score: state.p2Score,
+          rally
+        });
+      }
+    }
+
+    // Update particles
+    state.particles.forEach((p) => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= dt * 1.8;
+    });
+    state.particles = state.particles.filter((p) => p.life > 0);
+
+    // Draw Arena
+    ctx.save();
+    if (state.shake > 0) {
+      ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    }
+
+    // Israeli Blue & White Court Stripes
+    ctx.fillStyle = '#061330';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#0038b8';
+    ctx.fillRect(0, 14, W, 22);
+    ctx.fillRect(0, H - 36, W, 22);
+
+    // Center Star of David watermark
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.font = '180px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✡', W / 2, H / 2);
+
+    // Center dashed line
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.setLineDash([12, 12]);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 42);
+    ctx.lineTo(W / 2, H - 42);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Decorative Menorahs
+    drawMenorah(115, 76, 0.85, now);
+    drawMenorah(W - 115, 76, 0.85, now);
+    drawMenorah(115, H - 80, 0.85, now);
+    drawMenorah(W - 115, H - 80, 0.85, now);
+
+    // South Park Bibi in the center-top commentator booth
+    BibiRenderer.drawSouthParkBibi(ctx, W / 2, 110, 74, bibiState);
+
+    // Ball trail
+    state.trail.forEach((pt, idx) => {
+      const alpha = (idx + 1) / state.trail.length * 0.45;
+      ctx.fillStyle = `rgba(255, 215, 0, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, state.ballR * (0.4 + 0.6 * (idx / state.trail.length)), 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Ball
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#ffd700';
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.arc(state.ballX, state.ballY, state.ballR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Paddles
+    ctx.fillStyle = '#3b82f6';
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(34, state.p1Y, PADDLE_W, PADDLE_H, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(W - 34 - PADDLE_W, state.p2Y, PADDLE_W, PADDLE_H, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Particles
+    state.particles.forEach((p) => {
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    if (!running) {
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffd700';
+      ctx.font = 'bold 28px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Press "Start / Serve" to Begin Shabbat Pong!', W / 2, H / 2 + 65);
+    }
+
+    ctx.restore();
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shabbat Pong: Hoxter Edition</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <div class="bg-decor">
+    <div class="star-of-david s1">✡</div>
+    <div class="star-of-david s2">✡</div>
+    <div class="star-of-david s3">✡</div>
+    <div class="star-of-david s4">✡</div>
+  </div>
+
+  <!-- Name Gate Modal -->
+  <div id="gate-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="menorah-banner">🕎 ✡ SHABBAT PONG: HOXTER EDITION ✡ 🕎</div>
+      <div id="gate-bibi-wrap" class="gate-bibi-wrap hidden">
+        <canvas id="gate-bibi-canvas" width="200" height="240"></canvas>
+        <div id="gate-speech" class="speech-bubble"></div>
+      </div>
+      <h2>Enter Your Name to Enter the Coalition</h2>
+      <p class="subtitle">VIP Kosher Access — Reserved for the Hoxter Family</p>
+      <form id="gate-form" autocomplete="off">
+        <input id="player-name-input" type="text" placeholder="e.g. Martin Hoxter" maxlength="32" required />
+        <button type="submit" class="btn primary">Enter Arena</button>
+      </form>
+      <div id="gate-attempts" class="attempts-text"></div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app" class="app-container hidden">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="menorah-icon">🕎</span>
+        <h1>SHABBAT PONG</h1>
+        <span class="badge">HOXTER EDITION</span>
+      </div>
+      <div class="controls-bar">
+        <span id="welcome-user" class="welcome-user"></span>
+        <button id="music-toggle" class="btn small">🎵 Klezmer: ON</button>
+        <button id="tts-toggle" class="btn small">🗣️ Bibi TTS: ON</button>
+      </div>
+    </header>
+
+    <main class="main-layout">
+      <!-- Left Sidebar: Lobby & Online -->
+      <aside class="panel lobby-panel">
+        <h3>🌐 Game Mode</h3>
+        <div class="mode-buttons">
+          <button id="btn-mode-ai" class="btn mode-btn active">🤖 Vs Bibi Bot</button>
+          <button id="btn-mode-local" class="btn mode-btn">👥 2P Local</button>
+          <button id="btn-mode-online" class="btn mode-btn">🌍 Online (P2P)</button>
+        </div>
+
+        <div id="online-box" class="online-box hidden">
+          <p class="hint">Play online with Martin Hoxter! Share your Room Code:</p>
+          <button id="btn-host" class="btn primary full">Host Match</button>
+          <div id="host-code-box" class="code-box hidden">
+            <span>Room Code:</span>
+            <strong id="room-code-display">...</strong>
+            <button id="btn-copy-code" class="btn tiny">Copy</button>
+          </div>
+          <div class="divider">OR JOIN</div>
+          <div class="join-row">
+            <input id="join-code-input" type="text" placeholder="Enter Room Code" />
+            <button id="btn-join" class="btn">Join</button>
+          </div>
+          <div id="net-status" class="net-status">Offline</div>
+        </div>
+
+        <div class="scoreboard-box">
+          <h3>🏆 Hoxter Scoreboard</h3>
+          <div class="live-score-row">
+            <div class="score-team">
+              <span id="p1-label">Player 1</span>
+              <strong id="p1-score">0</strong>
+            </div>
+            <span class="vs">VS</span>
+            <div class="score-team">
+              <span id="p2-label">Bibi Bot</span>
+              <strong id="p2-score">0</strong>
+            </div>
+          </div>
+          <div class="rally-stat">Current Rally: <strong id="rally-count">0</strong> | Best Rally: <strong id="best-rally">0</strong></div>
+          <ul id="leaderboard-list" class="leaderboard-list"></ul>
+        </div>
+      </aside>
+
+      <!-- Center Arena -->
+      <section class="arena-panel">
+        <div class="canvas-wrap">
+          <canvas id="game-canvas" width="900" height="540"></canvas>
+          <div id="sermon-overlay" class="sermon-overlay hidden">
+            <div class="sermon-card">
+              <div class="sermon-title">✡ BIBI TACTICAL SERMON ✡</div>
+              <p id="sermon-text"></p>
+            </div>
+          </div>
+        </div>
+        <div class="arena-footer">
+          <button id="btn-start" class="btn primary">▶ Start / Serve</button>
+          <button id="btn-reset" class="btn">↺ Reset Match</button>
+          <span class="controls-hint">Controls: <strong>W / S</strong> or <strong>Mouse</strong> (P1) | <strong>↑ / ↓</strong> (P2 Local)</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/bibi.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
