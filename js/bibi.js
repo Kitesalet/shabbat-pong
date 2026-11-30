@@ -15,14 +15,36 @@ window.BibiRenderer = (() => {
     'Shabbat Shalom, watch the spin!',
     'That backhand is pure hummus power!',
     'Even the Knesset cannot block that!',
-    'Ballistic Pong tactics activated!'
+    'Ballistic Pong tactics activated!',
+    'Iron Dome Paddle Defense: ENGAGED!',
+    'Unit 8200 calculated that angle!',
+    'Cholent-fueled Shabbat reflexes!',
+    'IDF Tactical Forehand — approved!'
+  ];
+
+  const TTS_RALLY_LINES = [
+    'Look at that Iron Dome defense on the paddle!',
+    'Unit 8200 could not predict that bounce!',
+    'Shabbat Shalom! Keep the rally kosher and fast!',
+    'That spin has more power than Friday night cholent!',
+    'Israeli Defense Forces Pong Division, hold the line!',
+    'Is this Pong or a Knesset budget debate?!'
   ];
 
   const SERMONS = [
     'Hoxter Family! Observe the tactical backhand! This is how we train for the Shabbat championship!',
-    'Attention Hoxter Family! Precision, speed, and extra pita! Israeli Pong tactics at their finest!',
+    'Attention Hoxter Family! Precision, speed, and extra pita! Israeli Defense Forces Pong tactics at their finest!',
     'What a point! We are training the Hoxter Family with elite Israeli Force Pong skills and reflexes!',
-    'Magnificent! The Hoxter Family coalition grows stronger with every single rally!'
+    'Magnificent! The Hoxter Family coalition grows stronger with every single rally!',
+    'IDF Shabbat Command announces: more wrist snap, less hesitating! Keep those candles lit!',
+    'By order of Shabbat Pong HQ: hydrate with kiddush wine and execute the tactical cross-court smash!'
+  ];
+
+  const GOYIMANOL_ROASTS = [
+    'Alert! Did Goyimanol just score against a trained Hoxter Family Israeli Force Pong individual?! Impossible! Check the replay!',
+    'Whoa, Goyimanol! How did you sneak a point past an elite Hoxter Family Israeli Defense Forces Pong trainee?! Back to Shabbat bootcamp!',
+    'Emergency Knesset session! Goyimanol is not supposed to score against a Hoxter Family Israeli Force tactical specialist!',
+    'Unbelievable! A non-Hoxter just scored on a certified Hoxter Family IDF Pong warrior! Tighten the Iron Dome immediately!'
   ];
 
   function randomMode() {
@@ -33,8 +55,16 @@ window.BibiRenderer = (() => {
     return HIT_QUIPS[Math.floor(Math.random() * HIT_QUIPS.length)];
   }
 
+  function randomRallyTTS() {
+    return TTS_RALLY_LINES[Math.floor(Math.random() * TTS_RALLY_LINES.length)];
+  }
+
   function randomSermon() {
     return SERMONS[Math.floor(Math.random() * SERMONS.length)];
+  }
+
+  function randomGoyimanolRoast() {
+    return GOYIMANOL_ROASTS[Math.floor(Math.random() * GOYIMANOL_ROASTS.length)];
   }
 
   function drawSouthParkBibi(ctx, cx, cy, baseSize, state) {
@@ -160,6 +190,8 @@ window.BibiRenderer = (() => {
     drawSouthParkBibi,
     randomMode,
     randomQuip,
-    randomSermon
+    randomRallyTTS,
+    randomSermon,
+    randomGoyimanolRoast
   };
 })();

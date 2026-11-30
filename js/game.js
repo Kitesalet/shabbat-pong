@@ -114,15 +114,21 @@
     const val = nameInput.value.trim();
     if (!val) return;
 
-    if (val.toLowerCase().includes('hoxter')) {
+    const lower = val.toLowerCase();
+    const isHoxter = lower.includes('hoxter');
+    const isGoyimanol = lower === 'goyimanol' || lower === 'goymanol';
+
+    if (isHoxter || isGoyimanol) {
       playerName = val;
       gateModal.classList.add('hidden');
       appEl.classList.remove('hidden');
       welcomeUserEl.textContent = `✡ ${playerName}`;
       p1LabelEl.textContent = playerName;
       ShabbatAudio.startKlezmer();
-      const greet = `Shabbat Shalom, ${playerName}! Welcome to the Shabbat Pong Arena!`;
-      bibiState.quip = 'Shabbat Shalom, Hoxter!';
+      const greet = isGoyimanol
+        ? `Ah, ${playerName}! Special Shabbat exception granted! Let's see if you can even survive one rally against a trained Hoxter!`
+        : `Shabbat Shalom, ${playerName}! Welcome to the Shabbat Pong Arena!`;
+      bibiState.quip = isGoyimanol ? 'Goyimanol has entered!' : 'Shabbat Shalom, Hoxter!';
       bibiState.quipTimer = 3.5;
       ShabbatAudio.speak(
         greet,
@@ -142,8 +148,8 @@
         gateAttempts.textContent = `Attempts: ${wrongAttempts} — Coalition Access Denied!`;
       } else {
         gateBibiState.faceMode = BibiRenderer.randomMode();
-        msg = `I cannot validate "${val}"! Only a Hoxter may enter this VIP Shabbat game!`;
-        gateAttempts.textContent = `Strike ${wrongAttempts} of 3 — Must contain "Hoxter"`;
+        msg = `I cannot validate "${val}"! Only a Hoxter or Goyimanol may enter this VIP Shabbat game!`;
+        gateAttempts.textContent = `Strike ${wrongAttempts} of 3 — Must be "Hoxter" or "Goyimanol"`;
       }
       gateSpeech.textContent = msg;
       ShabbatAudio.speak(
@@ -288,14 +294,22 @@
 
   function triggerHitEffects(x, y) {
     ShabbatAudio.playHit();
-    state.shake = 9;
-    spawnParticles(x, y, '#ffd700', 14);
-    spawnParticles(x, y, '#3b82f6', 14);
+    state.shake = 7;
+    spawnParticles(x, y, '#ffd700', 12);
+    spawnParticles(x, y, '#3b82f6', 12);
     bibiState.faceMode = BibiRenderer.randomMode();
     bibiState.modeTimer = 0;
     bibiState.mouthOpen = 1;
     bibiState.quip = BibiRenderer.randomQuip();
     bibiState.quipTimer = 1.8;
+
+    if (rally > 0 && rally % 5 === 0 && !bibiState.isSpeaking) {
+      ShabbatAudio.speak(
+        BibiRenderer.randomRallyTTS(),
+        () => { bibiState.isSpeaking = true; },
+        () => { bibiState.isSpeaking = false; }
+      );
+    }
   }
 
   function showSermon(text) {
@@ -323,8 +337,8 @@
   function resetBall(dir = 1) {
     state.ballX = W / 2;
     state.ballY = H / 2;
-    state.ballVX = dir * 6.5;
-    state.ballVY = (Math.random() > 0.5 ? 1 : -1) * (3 + Math.random() * 3);
+    state.ballVX = dir * 5.6;
+    state.ballVY = (Math.random() > 0.5 ? 1 : -1) * (2.6 + Math.random() * 2.2);
     state.trail = [];
     rally = 0;
     updateScoreUI();
@@ -452,8 +466,8 @@
         state.ballY <= state.p1Y + PADDLE_H + 6
       ) {
         const rel = (state.ballY - (state.p1Y + PADDLE_H / 2)) / (PADDLE_H / 2);
-        state.ballVX = Math.min(17, Math.abs(state.ballVX) * 1.08);
-        state.ballVY = rel * 8.5 + (Math.random() - 0.5) * 1.5;
+        state.ballVX = Math.min(11.5, Math.abs(state.ballVX) * 1.035);
+        state.ballVY = rel * 6.5 + (Math.random() - 0.5) * 1.1;
         state.ballX = 34 + PADDLE_W + state.ballR;
         rally++;
         updateScoreUI();
@@ -470,8 +484,8 @@
         state.ballY <= state.p2Y + PADDLE_H + 6
       ) {
         const rel = (state.ballY - (state.p2Y + PADDLE_H / 2)) / (PADDLE_H / 2);
-        state.ballVX = -Math.min(17, Math.abs(state.ballVX) * 1.08);
-        state.ballVY = rel * 8.5 + (Math.random() - 0.5) * 1.5;
+        state.ballVX = -Math.min(11.5, Math.abs(state.ballVX) * 1.035);
+        state.ballVY = rel * 6.5 + (Math.random() - 0.5) * 1.1;
         state.ballX = W - 34 - PADDLE_W - state.ballR;
         rally++;
         updateScoreUI();
@@ -481,7 +495,8 @@
 
       // Scoring
       if (state.ballX < 0 || state.ballX > W) {
-        if (state.ballX < 0) state.p2Score++;
+        const p2Scored = state.ballX < 0;
+        if (p2Scored) state.p2Score++;
         else state.p1Score++;
         ShabbatAudio.playScore();
         updateScoreUI();
@@ -491,10 +506,18 @@
           saveLeaderboard(winner, Math.max(state.p1Score, state.p2Score));
         }
 
-        const sermon = BibiRenderer.randomSermon();
+        const scorerName = (p2Scored ? p2LabelEl.textContent : p1LabelEl.textContent).toLowerCase();
+        const defenderName = (p2Scored ? p1LabelEl.textContent : p2LabelEl.textContent).toLowerCase();
+        const goyimanolScoredOnHoxter =
+          (scorerName.includes('goyimanol') || scorerName.includes('goymanol')) &&
+          defenderName.includes('hoxter');
+
+        const sermon = goyimanolScoredOnHoxter
+          ? BibiRenderer.randomGoyimanolRoast()
+          : BibiRenderer.randomSermon();
         showSermon(sermon);
         if (mode === 'online') ShabbatNet.send({ type: 'sermon', text: sermon });
-        resetBall(state.ballX < 0 ? 1 : -1);
+        resetBall(p2Scored ? 1 : -1);
       }
 
       if (mode === 'online' && ShabbatNet.isConnected()) {
