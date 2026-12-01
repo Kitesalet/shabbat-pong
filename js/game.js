@@ -138,7 +138,7 @@
     const isGoyimanol = lower === 'goyimanol' || lower === 'goymanol';
     const greet = isGoyimanol
       ? `Ah, ${playerName}! Special Shabbat exception granted! Let's see if you can even survive one rally against a trained Hoxter!`
-      : `Shabbat Shalom, ${playerName}! Welcome to the Shabbat Pong Arena! Choose your battle mode!`;
+      : `Shabbat Shalom, ${playerName}! Welcome to the Shabbat Pong Arena! Prepare yourself — you will be facing your ultimate rival, Goymanol! Choose your battle mode!`;
 
     lobbyBibiSpeech.textContent = greet;
     if (speakGreeting) {
@@ -191,8 +191,8 @@
         gateAttempts.textContent = `Attempts: ${wrongAttempts} — Coalition Access Denied!`;
       } else {
         gateBibiState.faceMode = BibiRenderer.randomMode();
-        msg = `I cannot validate "${val}"! Only a Hoxter or Goyimanol may enter this VIP Shabbat game!`;
-        gateAttempts.textContent = `Strike ${wrongAttempts} of 3 — Must be "Hoxter" or "Goyimanol"`;
+        msg = `I cannot validate "${val}"! Only a Hoxter may enter this VIP Shabbat game!`;
+        gateAttempts.textContent = `Strike ${wrongAttempts} of 3 — Must contain "Hoxter"`;
       }
       gateSpeech.textContent = msg;
       ShabbatAudio.speak(
