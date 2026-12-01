@@ -37,6 +37,9 @@
   const ctx = canvas.getContext('2d');
   const sermonOverlay = document.getElementById('sermon-overlay');
   const sermonTextEl = document.getElementById('sermon-text');
+  const joinPopup = document.getElementById('join-popup');
+  const joinPopupTitle = document.getElementById('join-popup-title');
+  const joinPopupText = document.getElementById('join-popup-text');
   const btnStart = document.getElementById('btn-start');
   const btnReset = document.getElementById('btn-reset');
 
@@ -196,9 +199,48 @@
   btnModeLocal.addEventListener('click', () => setMode('local'));
   btnModeOnline.addEventListener('click', () => setMode('online'));
 
+  function showJoinPopup(opponentName) {
+    const isMeHoxter = playerName.toLowerCase().includes('hoxter');
+    const isOppGoyimanol = opponentName.toLowerCase().includes('goyimanol') || opponentName.toLowerCase().includes('goymanol');
+
+    let speech = '';
+    if (isMeHoxter && isOppGoyimanol) {
+      speech = `Shabbat Shalom, ${playerName}! ${opponentName} is waiting in the arena — go crush them in Shabbat Pong!`;
+    } else if (isMeHoxter) {
+      speech = `Shabbat Shalom, ${playerName}! You are connected with ${opponentName}! Show off your Israeli Force Pong skills!`;
+    } else {
+      speech = `Alert! ${opponentName} has joined the Shabbat Pong Arena! Prepare your paddle!`;
+    }
+
+    joinPopupTitle.textContent = `✡ ${opponentName} JOINED! ✡`;
+    joinPopupText.textContent = speech;
+    joinPopup.classList.remove('hidden');
+    ShabbatAudio.playScore();
+
+    bibiState.faceMode = 'disco';
+    bibiState.quip = `${opponentName} connected!`;
+    bibiState.quipTimer = 3.5;
+
+    ShabbatAudio.speak(
+      speech,
+      () => { bibiState.isSpeaking = true; },
+      () => {
+        bibiState.isSpeaking = false;
+        bibiState.faceMode = 'normal';
+      }
+    );
+
+    setTimeout(() => {
+      joinPopup.classList.add('hidden');
+    }, 4200);
+  }
+
   // Online Networking
   ShabbatNet.init({
-    onStatus: (msg) => { netStatusEl.textContent = msg; },
+    onStatus: (msg) => {
+      netStatusEl.textContent = msg;
+      netStatusEl.classList.toggle('connected', msg.startsWith('Connected'));
+    },
     onConnected: (role) => {
       if (role === 'host') {
         p1LabelEl.textContent = playerName;
@@ -210,6 +252,9 @@
       if (data.type === 'hello') {
         if (ShabbatNet.getRole() === 'host') p2LabelEl.textContent = data.name;
         else p1LabelEl.textContent = data.name;
+        netStatusEl.textContent = `Connected to ${data.name}!`;
+        netStatusEl.classList.add('connected');
+        showJoinPopup(data.name);
       } else if (data.type === 'paddle' && ShabbatNet.getRole() === 'host') {
         state.p2Y = data.y;
       } else if (data.type === 'state' && ShabbatNet.getRole() === 'guest') {

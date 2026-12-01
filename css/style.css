@@ -238,7 +238,8 @@ input[type="text"]:focus { border-color: var(--gold); }
 .divider { text-align: center; font-size: 0.75rem; color: #94a3b8; margin: 0.6rem 0; }
 .join-row { display: flex; gap: 0.4rem; }
 .join-row input { flex: 1; min-width: 0; padding: 0.4rem 0.6rem; font-size: 0.85rem; }
-.net-status { margin-top: 0.5rem; font-size: 0.8rem; color: #93c5fd; text-align: center; }
+.net-status { margin-top: 0.5rem; font-size: 0.8rem; color: #93c5fd; text-align: center; font-weight: 600; }
+.net-status.connected { color: #4ade80; }
 
 /* Scoreboard */
 .live-score-row {
@@ -320,6 +321,32 @@ input[type="text"]:focus { border-color: var(--gold); }
 }
 .sermon-title { font-weight: 900; color: var(--gold); margin-bottom: 0.35rem; letter-spacing: 0.05em; }
 #sermon-text { font-size: 1.05rem; font-weight: 600; color: #fff; }
+
+.join-popup {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 10, 24, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.join-popup-card {
+  background: linear-gradient(135deg, #0038b8, #0f2557);
+  border: 3px solid var(--gold);
+  box-shadow: 0 0 35px rgba(255, 215, 0, 0.55);
+  border-radius: 16px;
+  padding: 1.5rem 2rem;
+  max-width: 520px;
+  text-align: center;
+}
+
+.join-menorahs { font-size: 2.2rem; margin-bottom: 0.4rem; }
+.join-popup-card h3 { color: var(--gold); font-size: 1.3rem; margin-bottom: 0.45rem; }
+.join-popup-card p { color: #fff; font-size: 1rem; font-weight: 600; }
 
 .arena-footer {
   display: flex;
