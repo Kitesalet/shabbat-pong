@@ -44,13 +44,13 @@
   const ctx = canvas.getContext('2d');
   const sermonOverlay = document.getElementById('sermon-overlay');
   const sermonTextEl = document.getElementById('sermon-text');
-  const btnSermonAccept = document.getElementById('btn-sermon-accept');
-  const sermonAckStatus = document.getElementById('sermon-ack-status');
   const joinPopup = document.getElementById('join-popup');
   const joinPopupTitle = document.getElementById('join-popup-title');
   const joinPopupText = document.getElementById('join-popup-text');
   const btnStart = document.getElementById('btn-start');
+  const btnGuestReady = document.getElementById('btn-guest-ready');
   const btnReset = document.getElementById('btn-reset');
+  const arenaSyncStatus = document.getElementById('arena-sync-status');
 
   // Gate state
   let wrongAttempts = 0;
@@ -61,8 +61,7 @@
   let mode = 'ai'; // 'ai' | 'local' | 'online'
   let running = false;
   let sermonPaused = false;
-  let mySermonAck = false;
-  let oppSermonAck = false;
+  let guestReady = false;
   let rally = 0;
   let bestRally = Number(localStorage.getItem('shabbat_best_rally') || 0);
   bestRallyEl.textContent = bestRally;
@@ -151,13 +150,48 @@
     }
   }
 
+  function updateOnlineControls() {
+    if (mode !== 'online') {
+      btnStart.classList.remove('hidden');
+      btnStart.disabled = false;
+      btnStart.textContent = '▶ Start / Serve';
+      btnReset.classList.remove('hidden');
+      btnGuestReady.classList.add('hidden');
+      arenaSyncStatus.innerHTML = 'Controls: <strong>W / S</strong> or <strong>Mouse</strong> (P1) | <strong>↑ / ↓</strong> (P2 Local)';
+      return;
+    }
+
+    const isHost = ShabbatNet.getRole() === 'host';
+    if (isHost) {
+      btnGuestReady.classList.add('hidden');
+      btnStart.classList.remove('hidden');
+      btnReset.classList.remove('hidden');
+      btnStart.disabled = !guestReady;
+      btnStart.textContent = guestReady ? '▶ Start / Serve' : '⏳ Waiting for Opponent to Accept...';
+      arenaSyncStatus.textContent = guestReady
+        ? 'Opponent accepted! Press Start / Serve to begin.'
+        : 'Waiting for opponent to click "Accept & Ready Up"...';
+    } else {
+      btnStart.classList.add('hidden');
+      btnReset.classList.add('hidden');
+      btnGuestReady.classList.remove('hidden');
+      btnGuestReady.disabled = guestReady;
+      btnGuestReady.textContent = guestReady ? '✓ Accepted — Waiting for Host...' : '✡ Accept & Ready Up';
+      arenaSyncStatus.textContent = guestReady
+        ? 'Ready! Waiting for Host to start the match...'
+        : 'Click "Accept & Ready Up" so Host can start!';
+    }
+  }
+
   function enterGame(selectedMode) {
     mode = selectedMode;
+    guestReady = false;
     lobbyScreen.classList.add('hidden');
     appEl.classList.remove('hidden');
     if (mode === 'ai') p2LabelEl.textContent = 'Bibi Bot';
     else if (mode === 'local') p2LabelEl.textContent = 'Player 2';
     resetMatch();
+    updateOnlineControls();
   }
 
   // Name Gate Submit
@@ -296,6 +330,13 @@
         else p1LabelEl.textContent = data.name;
         netStatusEl.textContent = `Connected to ${data.name}!`;
         netStatusEl.classList.add('connected');
+      } else if (data.type === 'guest_ready' && ShabbatNet.getRole() === 'host') {
+        guestReady = true;
+        updateOnlineControls();
+      } else if (data.type === 'start' && ShabbatNet.getRole() === 'guest') {
+        running = true;
+      } else if (data.type === 'reset' && ShabbatNet.getRole() === 'guest') {
+        resetMatch();
       } else if (data.type === 'paddle' && ShabbatNet.getRole() === 'host') {
         state.p2Y = data.y;
       } else if (data.type === 'state' && ShabbatNet.getRole() === 'guest') {
@@ -304,15 +345,15 @@
         state.ballY = data.ballY;
         state.p1Score = data.p1Score;
         state.p2Score = data.p2Score;
+        running = data.running;
+        sermonPaused = data.sermonPaused;
+        if (!sermonPaused) sermonOverlay.classList.add('hidden');
         rally = data.rally;
         updateScoreUI();
       } else if (data.type === 'hit') {
         triggerHitEffects(data.x, data.y);
       } else if (data.type === 'sermon') {
         showSermon(data.text);
-      } else if (data.type === 'sermon_ack') {
-        oppSermonAck = true;
-        checkSermonResume();
       } else if (data.type === 'sermon_resume') {
         resumeFromSermon();
       }
@@ -403,54 +444,40 @@
     }
   }
 
+  let sermonTimer = null;
   function resumeFromSermon() {
+    if (sermonTimer) { clearTimeout(sermonTimer); sermonTimer = null; }
     sermonOverlay.classList.add('hidden');
     sermonPaused = false;
-    mySermonAck = false;
-    oppSermonAck = false;
     bibiState.isSpeaking = false;
   }
 
-  function checkSermonResume() {
-    if (mode !== 'online') {
-      if (mySermonAck) resumeFromSermon();
-      return;
-    }
-    const count = (mySermonAck ? 1 : 0) + (oppSermonAck ? 1 : 0);
-    sermonAckStatus.textContent = `Accepted: ${count} / 2 players`;
-    if (mySermonAck && oppSermonAck && ShabbatNet.getRole() === 'host') {
-      ShabbatNet.send({ type: 'sermon_resume' });
-      resumeFromSermon();
-    }
-  }
-
   function showSermon(text) {
+    if (sermonTimer) { clearTimeout(sermonTimer); sermonTimer = null; }
     sermonPaused = true;
-    mySermonAck = false;
-    oppSermonAck = false;
-    btnSermonAccept.disabled = false;
-    btnSermonAccept.textContent = '✡ Accept & Continue';
-    sermonAckStatus.textContent = mode === 'online' ? 'Waiting for both players to accept (0 / 2)' : '';
     sermonOverlay.classList.remove('hidden');
     sermonTextEl.textContent = text;
     bibiState.faceMode = 'normal';
+
+    const finishSermon = () => {
+      if (mode === 'online' && ShabbatNet.getRole() === 'guest') return; // Host controls resume in online mode
+      if (mode === 'online' && ShabbatNet.getRole() === 'host') {
+        ShabbatNet.send({ type: 'sermon_resume' });
+      }
+      resumeFromSermon();
+    };
+
     ShabbatAudio.speak(
       text,
       () => { bibiState.isSpeaking = true; },
-      () => { bibiState.isSpeaking = false; }
+      () => {
+        bibiState.isSpeaking = false;
+        finishSermon();
+      }
     );
+    // Auto-accept fallback after 4.5s
+    sermonTimer = setTimeout(finishSermon, 4500);
   }
-
-  btnSermonAccept.addEventListener('click', () => {
-    if (!sermonPaused || mySermonAck) return;
-    mySermonAck = true;
-    btnSermonAccept.disabled = true;
-    btnSermonAccept.textContent = '✓ Accepted — Waiting...';
-    if (mode === 'online') {
-      ShabbatNet.send({ type: 'sermon_ack' });
-    }
-    checkSermonResume();
-  });
 
   function resetBall(dir = 1) {
     state.ballX = W / 2;
@@ -473,10 +500,25 @@
   }
 
   btnStart.addEventListener('click', () => {
+    if (mode === 'online' && (ShabbatNet.getRole() !== 'host' || !guestReady)) return;
     ShabbatAudio.ensureCtx();
     running = true;
+    if (mode === 'online') ShabbatNet.send({ type: 'start' });
   });
-  btnReset.addEventListener('click', resetMatch);
+
+  btnGuestReady.addEventListener('click', () => {
+    if (mode !== 'online' || ShabbatNet.getRole() !== 'guest' || guestReady) return;
+    ShabbatAudio.ensureCtx();
+    guestReady = true;
+    updateOnlineControls();
+    ShabbatNet.send({ type: 'guest_ready' });
+  });
+
+  btnReset.addEventListener('click', () => {
+    if (mode === 'online' && ShabbatNet.getRole() !== 'host') return;
+    resetMatch();
+    if (mode === 'online') ShabbatNet.send({ type: 'reset' });
+  });
 
   // Draw Menorah decoration on canvas
   function drawMenorah(x, y, scale, t) {
@@ -641,19 +683,22 @@
         if (mode === 'online') ShabbatNet.send({ type: 'sermon', text: sermon });
         resetBall(p2Scored ? 1 : -1);
       }
+    }
 
-      if (mode === 'online' && ShabbatNet.isConnected() && now - lastNetSend > 33) {
-        lastNetSend = now;
-        ShabbatNet.send({
-          type: 'state',
-          p1Y: state.p1Y,
-          ballX: state.ballX,
-          ballY: state.ballY,
-          p1Score: state.p1Score,
-          p2Score: state.p2Score,
-          rally
-        });
-      }
+    // Host always syncs authoritative state to Guest (30Hz)
+    if (mode === 'online' && ShabbatNet.getRole() === 'host' && ShabbatNet.isConnected() && now - lastNetSend > 33) {
+      lastNetSend = now;
+      ShabbatNet.send({
+        type: 'state',
+        p1Y: state.p1Y,
+        ballX: state.ballX,
+        ballY: state.ballY,
+        p1Score: state.p1Score,
+        p2Score: state.p2Score,
+        running,
+        sermonPaused,
+        rally
+      });
     }
 
     // Update particles
