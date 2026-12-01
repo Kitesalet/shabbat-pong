@@ -363,12 +363,19 @@ input[type="text"]:focus { border-color: var(--gold); }
 .sermon-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(4, 10, 24, 0.72);
+  background: rgba(4, 10, 24, 0.78);
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  pointer-events: none;
+  z-index: 8;
+}
+
+.sermon-ack-status {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: #93c5fd;
+  font-weight: 600;
 }
 
 .sermon-card {

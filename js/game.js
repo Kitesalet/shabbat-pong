@@ -44,6 +44,8 @@
   const ctx = canvas.getContext('2d');
   const sermonOverlay = document.getElementById('sermon-overlay');
   const sermonTextEl = document.getElementById('sermon-text');
+  const btnSermonAccept = document.getElementById('btn-sermon-accept');
+  const sermonAckStatus = document.getElementById('sermon-ack-status');
   const joinPopup = document.getElementById('join-popup');
   const joinPopupTitle = document.getElementById('join-popup-title');
   const joinPopupText = document.getElementById('join-popup-text');
@@ -59,6 +61,8 @@
   let mode = 'ai'; // 'ai' | 'local' | 'online'
   let running = false;
   let sermonPaused = false;
+  let mySermonAck = false;
+  let oppSermonAck = false;
   let rally = 0;
   let bestRally = Number(localStorage.getItem('shabbat_best_rally') || 0);
   bestRallyEl.textContent = bestRally;
@@ -304,6 +308,11 @@
         triggerHitEffects(data.x, data.y);
       } else if (data.type === 'sermon') {
         showSermon(data.text);
+      } else if (data.type === 'sermon_ack') {
+        oppSermonAck = true;
+        checkSermonResume();
+      } else if (data.type === 'sermon_resume') {
+        resumeFromSermon();
       }
     }
   });
@@ -392,33 +401,60 @@
     }
   }
 
+  function resumeFromSermon() {
+    sermonOverlay.classList.add('hidden');
+    sermonPaused = false;
+    mySermonAck = false;
+    oppSermonAck = false;
+    bibiState.isSpeaking = false;
+  }
+
+  function checkSermonResume() {
+    if (mode !== 'online') {
+      if (mySermonAck) resumeFromSermon();
+      return;
+    }
+    const count = (mySermonAck ? 1 : 0) + (oppSermonAck ? 1 : 0);
+    sermonAckStatus.textContent = `Accepted: ${count} / 2 players`;
+    if (mySermonAck && oppSermonAck && ShabbatNet.getRole() === 'host') {
+      ShabbatNet.send({ type: 'sermon_resume' });
+      resumeFromSermon();
+    }
+  }
+
   function showSermon(text) {
     sermonPaused = true;
+    mySermonAck = false;
+    oppSermonAck = false;
+    btnSermonAccept.disabled = false;
+    btnSermonAccept.textContent = '✡ Accept & Continue';
+    sermonAckStatus.textContent = mode === 'online' ? 'Waiting for both players to accept (0 / 2)' : '';
     sermonOverlay.classList.remove('hidden');
     sermonTextEl.textContent = text;
     bibiState.faceMode = 'normal';
     ShabbatAudio.speak(
       text,
       () => { bibiState.isSpeaking = true; },
-      () => {
-        bibiState.isSpeaking = false;
-        sermonOverlay.classList.add('hidden');
-        sermonPaused = false;
-      }
+      () => { bibiState.isSpeaking = false; }
     );
-    // Safety fallback unpause after 4.5s
-    setTimeout(() => {
-      sermonOverlay.classList.add('hidden');
-      sermonPaused = false;
-      bibiState.isSpeaking = false;
-    }, 4500);
   }
+
+  btnSermonAccept.addEventListener('click', () => {
+    if (!sermonPaused || mySermonAck) return;
+    mySermonAck = true;
+    btnSermonAccept.disabled = true;
+    btnSermonAccept.textContent = '✓ Accepted — Waiting...';
+    if (mode === 'online') {
+      ShabbatNet.send({ type: 'sermon_ack' });
+    }
+    checkSermonResume();
+  });
 
   function resetBall(dir = 1) {
     state.ballX = W / 2;
     state.ballY = H / 2;
-    state.ballVX = dir * 5.6;
-    state.ballVY = (Math.random() > 0.5 ? 1 : -1) * (2.6 + Math.random() * 2.2);
+    state.ballVX = dir * 4.2;
+    state.ballVY = (Math.random() > 0.5 ? 1 : -1) * (2.0 + Math.random() * 1.6);
     state.trail = [];
     rally = 0;
     updateScoreUI();
@@ -546,8 +582,8 @@
         state.ballY <= state.p1Y + PADDLE_H + 6
       ) {
         const rel = (state.ballY - (state.p1Y + PADDLE_H / 2)) / (PADDLE_H / 2);
-        state.ballVX = Math.min(11.5, Math.abs(state.ballVX) * 1.035);
-        state.ballVY = rel * 6.5 + (Math.random() - 0.5) * 1.1;
+        state.ballVX = Math.min(8.6, Math.abs(state.ballVX) * 1.028);
+        state.ballVY = rel * 4.9 + (Math.random() - 0.5) * 0.8;
         state.ballX = 34 + PADDLE_W + state.ballR;
         rally++;
         updateScoreUI();
@@ -564,8 +600,8 @@
         state.ballY <= state.p2Y + PADDLE_H + 6
       ) {
         const rel = (state.ballY - (state.p2Y + PADDLE_H / 2)) / (PADDLE_H / 2);
-        state.ballVX = -Math.min(11.5, Math.abs(state.ballVX) * 1.035);
-        state.ballVY = rel * 6.5 + (Math.random() - 0.5) * 1.1;
+        state.ballVX = -Math.min(8.6, Math.abs(state.ballVX) * 1.028);
+        state.ballVY = rel * 4.9 + (Math.random() - 0.5) * 0.8;
         state.ballX = W - 34 - PADDLE_W - state.ballR;
         rally++;
         updateScoreUI();

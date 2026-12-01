@@ -32,19 +32,19 @@ window.BibiRenderer = (() => {
   ];
 
   const SERMONS = [
-    'HOXTER FAMILY! Israeli Defense Forces Pong Division is at MAXIMUM POWER! This is how we train champions!',
+    'HOXTER FAMILY! Israeli Defense Forces Pong Division is at MAXIMUM POWER! No mercy on the table!',
     'Attention Hoxter Family! Precision, speed, and extra pita! Israeli Defense Forces Pong tactics at 1000 percent!',
-    'WHAT A POINT! We are training the Hoxter Family with elite Israeli Force Pong skills and lightning reflexes!',
-    'MAGNIFICENT! The Hoxter Family coalition crushes the competition with every single rally!',
-    'IDF Shabbat Command announces: NO MERCY on the Pong table! Keep those menorahs burning bright!',
-    'By order of Shabbat Pong HQ: hydrate with kiddush wine and unleash the tactical cross-court smash!'
+    'WHAT A POINT! We are training the Hoxter Family with elite Israeli Force Pong skills — total domination!',
+    'MAGNIFICENT! The Hoxter Family coalition crushes the horrid opponent with every single rally!',
+    'IDF Shabbat Command announces: ZERO MERCY on the Pong table! Keep those menorahs burning bright!',
+    'By order of Shabbat Pong HQ: Goyimanol cannot survive the Hoxter Family tactical cross-court smash!'
   ];
 
   const GOYIMANOL_ROASTS = [
-    'ALERT! RED SIREN! Did Goyimanol just score against a trained Hoxter Family Israeli Force Pong individual?! IMPOSSIBLE! Check the replay!',
-    'WHOA, GOYIMANOL! How did you sneak a point past an elite Hoxter Family Israeli Defense Forces Pong trainee?! Back to Shabbat bootcamp!',
+    'ALERT! RED SIREN! Did the horrid Goyimanol just score against a trained Hoxter Family Israeli Force Pong individual?! IMPOSSIBLE! Check the replay!',
+    'WHOA, GOYIMANOL! How did a chaotic amateur sneak a point past an elite Hoxter Family Israeli Defense Forces Pong trainee?! Back to Shabbat bootcamp!',
     'EMERGENCY KNESSET SESSION! Goyimanol is NOT supposed to score against a Hoxter Family Israeli Force tactical specialist!',
-    'UNBELIEVABLE! Goyimanol just got lucky against a certified Hoxter Family IDF Pong warrior! Tighten the Iron Dome immediately!'
+    'UNBELIEVABLE! The horrid Goyimanol just got lucky against a certified Hoxter Family IDF Pong warrior! Tighten the Iron Dome immediately!'
   ];
 
   function randomMode() {
