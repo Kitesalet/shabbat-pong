@@ -331,14 +331,20 @@
         netStatusEl.textContent = `Connected to ${data.name}!`;
         netStatusEl.classList.add('connected');
       } else if (data.type === 'guest_ready' && ShabbatNet.getRole() === 'host') {
-        guestReady = true;
-        updateOnlineControls();
+        if (!guestReady) {
+          guestReady = true;
+          updateOnlineControls();
+        }
       } else if (data.type === 'start' && ShabbatNet.getRole() === 'guest') {
         running = true;
       } else if (data.type === 'reset' && ShabbatNet.getRole() === 'guest') {
         resetMatch();
       } else if (data.type === 'paddle' && ShabbatNet.getRole() === 'host') {
         state.p2Y = data.y;
+        if (data.ready && !guestReady) {
+          guestReady = true;
+          updateOnlineControls();
+        }
       } else if (data.type === 'state' && ShabbatNet.getRole() === 'guest') {
         state.p1Y = data.p1Y;
         state.ballX = data.ballX;
@@ -503,7 +509,7 @@
     if (mode === 'online' && (ShabbatNet.getRole() !== 'host' || !guestReady)) return;
     ShabbatAudio.ensureCtx();
     running = true;
-    if (mode === 'online') ShabbatNet.send({ type: 'start' });
+    if (mode === 'online') ShabbatNet.send({ type: 'start' }, true);
   });
 
   btnGuestReady.addEventListener('click', () => {
@@ -511,13 +517,13 @@
     ShabbatAudio.ensureCtx();
     guestReady = true;
     updateOnlineControls();
-    ShabbatNet.send({ type: 'guest_ready' });
+    ShabbatNet.send({ type: 'guest_ready' }, true);
   });
 
   btnReset.addEventListener('click', () => {
     if (mode === 'online' && ShabbatNet.getRole() !== 'host') return;
     resetMatch();
-    if (mode === 'online') ShabbatNet.send({ type: 'reset' });
+    if (mode === 'online') ShabbatNet.send({ type: 'reset' }, true);
   });
 
   // Draw Menorah decoration on canvas
@@ -582,7 +588,7 @@
       state.p2Y = Math.max(10, Math.min(H - PADDLE_H - 10, state.p2Y));
       if (ShabbatNet.isConnected() && now - lastNetSend > 33) {
         lastNetSend = now;
-        ShabbatNet.send({ type: 'paddle', y: state.p2Y });
+        ShabbatNet.send({ type: 'paddle', y: state.p2Y, ready: guestReady });
       }
     } else {
       if (keys['w'] || keys['W']) state.p1Y -= pSpeed;

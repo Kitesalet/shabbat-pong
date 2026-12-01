@@ -119,9 +119,9 @@ window.ShabbatNet = (() => {
     });
   }
 
-  function send(data) {
+  function send(data, reliable = false) {
     if (client && client.connected && roomCode) {
-      client.publish(pubTopic(), JSON.stringify(data), { qos: 0 });
+      client.publish(pubTopic(), JSON.stringify(data), { qos: reliable ? 1 : 0 });
     }
   }
 
