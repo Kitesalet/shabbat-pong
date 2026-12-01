@@ -33,6 +33,51 @@
     </div>
   </div>
 
+  <!-- Pre-Game Full-Screen Bibi & Mode / Online Lobby -->
+  <div id="lobby-screen" class="modal-overlay hidden">
+    <div class="lobby-card">
+      <div class="menorah-banner">🕎 ✡ SHABBAT PONG: PRE-GAME COALITION LOBBY ✡ 🕎</div>
+      <div class="lobby-bibi-stage">
+        <canvas id="lobby-bibi-canvas" width="260" height="290"></canvas>
+        <div id="lobby-bibi-speech" class="speech-bubble large"></div>
+      </div>
+
+      <div id="lobby-mode-step">
+        <h2>Choose Your Shabbat Battle Mode</h2>
+        <div class="lobby-mode-grid">
+          <button id="lobby-btn-ai" class="btn primary big-mode">🤖 Vs Bibi Bot</button>
+          <button id="lobby-btn-local" class="btn big-mode">👥 2P Local</button>
+          <button id="lobby-btn-online" class="btn primary big-mode">🌍 Play Online</button>
+        </div>
+      </div>
+
+      <div id="lobby-online-step" class="hidden">
+        <h2>🌍 Online P2P Match</h2>
+        <p class="subtitle">Host a match and share the Room Code, or join your friend's Room Code</p>
+        <div class="lobby-online-grid">
+          <div class="lobby-online-box">
+            <h3>Host a Game</h3>
+            <button id="btn-host" class="btn primary full">Create Room Code</button>
+            <div id="host-code-box" class="code-box hidden">
+              <span>Code:</span>
+              <strong id="room-code-display">...</strong>
+              <button id="btn-copy-code" class="btn tiny">Copy</button>
+            </div>
+          </div>
+          <div class="lobby-online-box">
+            <h3>Join a Game</h3>
+            <div class="join-row">
+              <input id="join-code-input" type="text" placeholder="SHABBAT-XXXX" />
+              <button id="btn-join" class="btn primary">Join</button>
+            </div>
+          </div>
+        </div>
+        <div id="net-status" class="net-status">Choose Host or Join</div>
+        <button id="lobby-online-back" class="btn small" style="margin-top:0.9rem;">← Back to Modes</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Main App -->
   <div id="app" class="app-container hidden">
     <header class="top-bar">
@@ -43,37 +88,15 @@
       </div>
       <div class="controls-bar">
         <span id="welcome-user" class="welcome-user"></span>
+        <button id="btn-back-lobby" class="btn small">🏠 Menu</button>
         <button id="music-toggle" class="btn small">🎵 Klezmer: ON</button>
         <button id="tts-toggle" class="btn small">🗣️ Bibi TTS: ON</button>
       </div>
     </header>
 
     <main class="main-layout">
-      <!-- Left Sidebar: Lobby & Online -->
+      <!-- Left Sidebar: Scoreboard -->
       <aside class="panel lobby-panel">
-        <h3>🌐 Game Mode</h3>
-        <div class="mode-buttons">
-          <button id="btn-mode-ai" class="btn mode-btn active">🤖 Vs Bibi Bot</button>
-          <button id="btn-mode-local" class="btn mode-btn">👥 2P Local</button>
-          <button id="btn-mode-online" class="btn mode-btn">🌍 Online (P2P)</button>
-        </div>
-
-        <div id="online-box" class="online-box hidden">
-          <p class="hint">Play online with Martin Hoxter! Share your Room Code:</p>
-          <button id="btn-host" class="btn primary full">Host Match</button>
-          <div id="host-code-box" class="code-box hidden">
-            <span>Room Code:</span>
-            <strong id="room-code-display">...</strong>
-            <button id="btn-copy-code" class="btn tiny">Copy</button>
-          </div>
-          <div class="divider">OR JOIN</div>
-          <div class="join-row">
-            <input id="join-code-input" type="text" placeholder="Enter Room Code" />
-            <button id="btn-join" class="btn">Join</button>
-          </div>
-          <div id="net-status" class="net-status">Offline</div>
-        </div>
-
         <div class="scoreboard-box">
           <h3>🏆 Hoxter Scoreboard</h3>
           <div class="live-score-row">

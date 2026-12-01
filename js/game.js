@@ -9,14 +9,21 @@
   const gateAttempts = document.getElementById('gate-attempts');
   const appEl = document.getElementById('app');
 
+  const lobbyScreen = document.getElementById('lobby-screen');
+  const lobbyBibiCanvas = document.getElementById('lobby-bibi-canvas');
+  const lobbyBibiSpeech = document.getElementById('lobby-bibi-speech');
+  const lobbyModeStep = document.getElementById('lobby-mode-step');
+  const lobbyOnlineStep = document.getElementById('lobby-online-step');
+  const lobbyBtnAI = document.getElementById('lobby-btn-ai');
+  const lobbyBtnLocal = document.getElementById('lobby-btn-local');
+  const lobbyBtnOnline = document.getElementById('lobby-btn-online');
+  const lobbyOnlineBack = document.getElementById('lobby-online-back');
+  const btnBackLobby = document.getElementById('btn-back-lobby');
+
   const welcomeUserEl = document.getElementById('welcome-user');
   const musicToggleBtn = document.getElementById('music-toggle');
   const ttsToggleBtn = document.getElementById('tts-toggle');
 
-  const btnModeAI = document.getElementById('btn-mode-ai');
-  const btnModeLocal = document.getElementById('btn-mode-local');
-  const btnModeOnline = document.getElementById('btn-mode-online');
-  const onlineBox = document.getElementById('online-box');
   const btnHost = document.getElementById('btn-host');
   const hostCodeBox = document.getElementById('host-code-box');
   const roomCodeDisplay = document.getElementById('room-code-display');
@@ -102,13 +109,52 @@
 
   // Gate animation loop
   function renderGateBibi() {
-    if (gateModal.classList.contains('hidden')) return;
-    const gctx = gateBibiCanvas.getContext('2d');
-    gctx.clearRect(0, 0, gateBibiCanvas.width, gateBibiCanvas.height);
-    BibiRenderer.drawSouthParkBibi(gctx, 100, 130, 105, gateBibiState);
+    if (!gateModal.classList.contains('hidden')) {
+      const gctx = gateBibiCanvas.getContext('2d');
+      gctx.clearRect(0, 0, gateBibiCanvas.width, gateBibiCanvas.height);
+      BibiRenderer.drawSouthParkBibi(gctx, 100, 130, 105, gateBibiState);
+    }
+    if (!lobbyScreen.classList.contains('hidden')) {
+      const lctx = lobbyBibiCanvas.getContext('2d');
+      lctx.clearRect(0, 0, lobbyBibiCanvas.width, lobbyBibiCanvas.height);
+      BibiRenderer.drawSouthParkBibi(lctx, 130, 165, 135, bibiState);
+    }
     requestAnimationFrame(renderGateBibi);
   }
   renderGateBibi();
+
+  function openLobby(speakGreeting = true) {
+    appEl.classList.add('hidden');
+    lobbyScreen.classList.remove('hidden');
+    lobbyModeStep.classList.remove('hidden');
+    lobbyOnlineStep.classList.add('hidden');
+    running = false;
+
+    const lower = playerName.toLowerCase();
+    const isGoyimanol = lower === 'goyimanol' || lower === 'goymanol';
+    const greet = isGoyimanol
+      ? `Ah, ${playerName}! Special Shabbat exception granted! Let's see if you can even survive one rally against a trained Hoxter!`
+      : `Shabbat Shalom, ${playerName}! Welcome to the Shabbat Pong Arena! Choose your battle mode!`;
+
+    lobbyBibiSpeech.textContent = greet;
+    if (speakGreeting) {
+      bibiState.faceMode = 'disco';
+      ShabbatAudio.speak(
+        greet,
+        () => { bibiState.isSpeaking = true; },
+        () => { bibiState.isSpeaking = false; bibiState.faceMode = 'normal'; }
+      );
+    }
+  }
+
+  function enterGame(selectedMode) {
+    mode = selectedMode;
+    lobbyScreen.classList.add('hidden');
+    appEl.classList.remove('hidden');
+    if (mode === 'ai') p2LabelEl.textContent = 'Bibi Bot';
+    else if (mode === 'local') p2LabelEl.textContent = 'Player 2';
+    resetMatch();
+  }
 
   // Name Gate Submit
   gateForm.addEventListener('submit', (e) => {
@@ -124,21 +170,11 @@
     if (isHoxter || isGoyimanol) {
       playerName = val;
       gateModal.classList.add('hidden');
-      appEl.classList.remove('hidden');
       welcomeUserEl.textContent = `✡ ${playerName}`;
       p1LabelEl.textContent = playerName;
       ShabbatAudio.startKlezmer();
-      const greet = isGoyimanol
-        ? `Ah, ${playerName}! Special Shabbat exception granted! Let's see if you can even survive one rally against a trained Hoxter!`
-        : `Shabbat Shalom, ${playerName}! Welcome to the Shabbat Pong Arena!`;
-      bibiState.quip = isGoyimanol ? 'Goyimanol has entered!' : 'Shabbat Shalom, Hoxter!';
-      bibiState.quipTimer = 3.5;
-      ShabbatAudio.speak(
-        greet,
-        () => { bibiState.isSpeaking = true; },
-        () => { bibiState.isSpeaking = false; }
-      );
       renderLeaderboard();
+      openLobby(true);
     } else {
       wrongAttempts++;
       gateBibiWrap.classList.remove('hidden');
@@ -173,31 +209,29 @@
     ttsToggleBtn.textContent = `🗣️ Bibi TTS: ${on ? 'ON' : 'OFF'}`;
   });
 
-  // Mode selection
-  function setMode(newMode) {
-    mode = newMode;
-    [btnModeAI, btnModeLocal, btnModeOnline].forEach((b) => b.classList.remove('active'));
-    if (mode === 'ai') {
-      btnModeAI.classList.add('active');
-      onlineBox.classList.add('hidden');
-      p2LabelEl.textContent = 'Bibi Bot';
-      ShabbatNet.disconnect();
-    } else if (mode === 'local') {
-      btnModeLocal.classList.add('active');
-      onlineBox.classList.add('hidden');
-      p2LabelEl.textContent = 'Player 2';
-      ShabbatNet.disconnect();
-    } else {
-      btnModeOnline.classList.add('active');
-      onlineBox.classList.remove('hidden');
-      p2LabelEl.textContent = 'Remote Hoxter';
-    }
-    resetMatch();
-  }
-
-  btnModeAI.addEventListener('click', () => setMode('ai'));
-  btnModeLocal.addEventListener('click', () => setMode('local'));
-  btnModeOnline.addEventListener('click', () => setMode('online'));
+  // Lobby Mode selection
+  lobbyBtnAI.addEventListener('click', () => {
+    ShabbatNet.disconnect();
+    enterGame('ai');
+  });
+  lobbyBtnLocal.addEventListener('click', () => {
+    ShabbatNet.disconnect();
+    enterGame('local');
+  });
+  lobbyBtnOnline.addEventListener('click', () => {
+    lobbyModeStep.classList.add('hidden');
+    lobbyOnlineStep.classList.remove('hidden');
+    lobbyBibiSpeech.textContent = 'Host a game to get a Room Code, or join your friend!';
+  });
+  lobbyOnlineBack.addEventListener('click', () => {
+    ShabbatNet.disconnect();
+    lobbyOnlineStep.classList.add('hidden');
+    lobbyModeStep.classList.remove('hidden');
+  });
+  btnBackLobby.addEventListener('click', () => {
+    ShabbatNet.disconnect();
+    openLobby(false);
+  });
 
   function showJoinPopup(opponentName) {
     const isMeHoxter = playerName.toLowerCase().includes('hoxter');
@@ -250,6 +284,7 @@
     },
     onData: (data) => {
       if (data.type === 'hello') {
+        enterGame('online');
         if (ShabbatNet.getRole() === 'host') p2LabelEl.textContent = data.name;
         else p1LabelEl.textContent = data.name;
         netStatusEl.textContent = `Connected to ${data.name}!`;
