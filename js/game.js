@@ -346,9 +346,18 @@
           updateOnlineControls();
         }
       } else if (data.type === 'state' && ShabbatNet.getRole() === 'guest') {
-        state.p1Y = data.p1Y;
-        state.ballX = data.ballX;
-        state.ballY = data.ballY;
+        state.p1Y = state.p1Y + (data.p1Y - state.p1Y) * 0.5;
+        const dx = data.ballX - state.ballX;
+        const dy = data.ballY - state.ballY;
+        if (Math.hypot(dx, dy) > 60) {
+          state.ballX = data.ballX;
+          state.ballY = data.ballY;
+        } else {
+          state.ballX += dx * 0.4;
+          state.ballY += dy * 0.4;
+        }
+        state.ballVX = data.ballVX;
+        state.ballVY = data.ballVY;
         state.p1Score = data.p1Score;
         state.p2Score = data.p2Score;
         running = data.running;
@@ -488,8 +497,8 @@
   function resetBall(dir = 1) {
     state.ballX = W / 2;
     state.ballY = H / 2;
-    state.ballVX = dir * 4.2;
-    state.ballVY = (Math.random() > 0.5 ? 1 : -1) * (2.0 + Math.random() * 1.6);
+    state.ballVX = dir * 2.6;
+    state.ballVY = (Math.random() > 0.5 ? 1 : -1) * (1.2 + Math.random() * 1.0);
     state.trail = [];
     rally = 0;
     updateScoreUI();
@@ -586,9 +595,17 @@
       if (keys['w'] || keys['W'] || keys['ArrowUp']) state.p2Y -= pSpeed;
       if (keys['s'] || keys['S'] || keys['ArrowDown']) state.p2Y += pSpeed;
       state.p2Y = Math.max(10, Math.min(H - PADDLE_H - 10, state.p2Y));
-      if (ShabbatNet.isConnected() && now - lastNetSend > 33) {
+      if (ShabbatNet.isConnected() && now - lastNetSend > 66) {
         lastNetSend = now;
         ShabbatNet.send({ type: 'paddle', y: state.p2Y, ready: guestReady });
+      }
+      // Smooth local ball prediction between Host updates
+      if (running && !sermonPaused) {
+        state.ballX += state.ballVX;
+        state.ballY += state.ballVY;
+        if (state.ballY - state.ballR < 8 || state.ballY + state.ballR > H - 8) {
+          state.ballVY *= -1;
+        }
       }
     } else {
       if (keys['w'] || keys['W']) state.p1Y -= pSpeed;
@@ -636,8 +653,8 @@
         state.ballY <= state.p1Y + PADDLE_H + 6
       ) {
         const rel = (state.ballY - (state.p1Y + PADDLE_H / 2)) / (PADDLE_H / 2);
-        state.ballVX = Math.min(8.6, Math.abs(state.ballVX) * 1.028);
-        state.ballVY = rel * 4.9 + (Math.random() - 0.5) * 0.8;
+        state.ballVX = Math.min(5.2, Math.abs(state.ballVX) * 1.015);
+        state.ballVY = rel * 3.0 + (Math.random() - 0.5) * 0.5;
         state.ballX = 34 + PADDLE_W + state.ballR;
         rally++;
         updateScoreUI();
@@ -654,8 +671,8 @@
         state.ballY <= state.p2Y + PADDLE_H + 6
       ) {
         const rel = (state.ballY - (state.p2Y + PADDLE_H / 2)) / (PADDLE_H / 2);
-        state.ballVX = -Math.min(8.6, Math.abs(state.ballVX) * 1.028);
-        state.ballVY = rel * 4.9 + (Math.random() - 0.5) * 0.8;
+        state.ballVX = -Math.min(5.2, Math.abs(state.ballVX) * 1.015);
+        state.ballVY = rel * 3.0 + (Math.random() - 0.5) * 0.5;
         state.ballX = W - 34 - PADDLE_W - state.ballR;
         rally++;
         updateScoreUI();
@@ -691,14 +708,16 @@
       }
     }
 
-    // Host always syncs authoritative state to Guest (30Hz)
-    if (mode === 'online' && ShabbatNet.getRole() === 'host' && ShabbatNet.isConnected() && now - lastNetSend > 33) {
+    // Host always syncs authoritative state to Guest (15Hz to avoid broker throttling)
+    if (mode === 'online' && ShabbatNet.getRole() === 'host' && ShabbatNet.isConnected() && now - lastNetSend > 66) {
       lastNetSend = now;
       ShabbatNet.send({
         type: 'state',
         p1Y: state.p1Y,
         ballX: state.ballX,
         ballY: state.ballY,
+        ballVX: state.ballVX,
+        ballVY: state.ballVY,
         p1Score: state.p1Score,
         p2Score: state.p2Score,
         running,
@@ -763,14 +782,15 @@
       ctx.fill();
     });
 
-    // Ball
+    // Ball (avoid shadowBlur for 60fps in Firefox)
+    ctx.fillStyle = '#ffd700';
+    ctx.beginPath();
+    ctx.arc(state.ballX, state.ballY, state.ballR + 3, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = '#ffd700';
-    ctx.shadowBlur = 16;
     ctx.beginPath();
     ctx.arc(state.ballX, state.ballY, state.ballR, 0, Math.PI * 2);
     ctx.fill();
-    ctx.shadowBlur = 0;
 
     // Paddles
     ctx.fillStyle = '#3b82f6';
