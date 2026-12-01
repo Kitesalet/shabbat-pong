@@ -7,6 +7,7 @@ window.ShabbatAudio = (() => {
   let klezmerTimer = null;
   let stepIdx = 0;
   let selectedVoice = null;
+  let currentUtter = null;
 
   // Expressive D Freygish (Ahava Rabbah) Klezmer-style melody
   const MELODY = [
@@ -47,7 +48,8 @@ window.ShabbatAudio = (() => {
     const voices = window.speechSynthesis.getVoices();
     if (voices && voices.length) {
       selectedVoice =
-        voices.find((v) => v.lang && v.lang.startsWith('en') && v.default) ||
+        voices.find((v) => v.localService && v.lang && v.lang.startsWith('en') && v.default) ||
+        voices.find((v) => v.localService && v.lang && v.lang.startsWith('en')) ||
         voices.find((v) => v.lang && v.lang.startsWith('en')) ||
         voices[0];
     }
@@ -161,15 +163,17 @@ window.ShabbatAudio = (() => {
     const synth = window.speechSynthesis;
     const doSpeak = () => {
       if (!selectedVoice) loadVoices();
+      if (synth.paused) synth.resume();
       const utter = new SpeechSynthesisUtterance(text);
+      currentUtter = utter; // Prevent Firefox GC from collecting utterance mid-speech
       utter.lang = 'en-US';
       if (selectedVoice) utter.voice = selectedVoice;
       utter.volume = 1.0;
-      utter.rate = 1.08;
-      utter.pitch = 0.95;
+      utter.rate = 1.05;
+      utter.pitch = 1.0;
       utter.onstart = () => { if (onStart) onStart(); };
-      utter.onend = finish;
-      utter.onerror = finish;
+      utter.onend = () => { currentUtter = null; finish(); };
+      utter.onerror = () => { currentUtter = null; finish(); };
       if (onStart) onStart();
       synth.speak(utter);
       setTimeout(finish, Math.min(8000, Math.max(2200, text.length * 75)));
@@ -177,7 +181,7 @@ window.ShabbatAudio = (() => {
 
     if (synth.speaking || synth.pending) {
       synth.cancel();
-      setTimeout(doSpeak, 40);
+      setTimeout(doSpeak, 150);
     } else {
       doSpeak();
     }
