@@ -1,10 +1,12 @@
-// Web Audio API Synthesizer (Klezmer loop + Bonkers SFX) & TTS
+// Web Audio API Synthesizer (Klezmer loop + Bonkers SFX) & Firefox-safe TTS
 window.ShabbatAudio = (() => {
   let ctx = null;
+  let masterGain = null;
   let musicEnabled = true;
   let ttsEnabled = true;
   let klezmerTimer = null;
   let stepIdx = 0;
+  let selectedVoice = null;
 
   // Expressive D Freygish (Ahava Rabbah) Klezmer-style melody
   const MELODY = [
@@ -22,28 +24,62 @@ window.ShabbatAudio = (() => {
   function ensureCtx() {
     if (!ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      ctx = new AudioCtx();
+      ctx = new AudioCtx({ latencyHint: 'interactive' });
+      masterGain = ctx.createGain();
+      masterGain.gain.value = 0.85;
+      masterGain.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
     return ctx;
+  }
+
+  // Unlock AudioContext on any user gesture (required by Firefox)
+  ['pointerdown', 'keydown'].forEach((evt) => {
+    window.addEventListener(evt, () => {
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    }, { passive: true });
+  });
+
+  function loadVoices() {
+    if (!('speechSynthesis' in window)) return;
+    const voices = window.speechSynthesis.getVoices();
+    if (voices && voices.length) {
+      selectedVoice =
+        voices.find((v) => v.lang && v.lang.startsWith('en') && v.default) ||
+        voices.find((v) => v.lang && v.lang.startsWith('en')) ||
+        voices[0];
+    }
+  }
+  if ('speechSynthesis' in window) {
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
   }
 
   function playTone(freq, duration, type = 'triangle', gainVal = 0.08, slideTo = null) {
     if (!freq) return;
     const c = ensureCtx();
+    if (c.state === 'suspended') return;
+
+    const now = c.currentTime + 0.015;
     const osc = c.createOscillator();
     const gain = c.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, c.currentTime);
+    osc.frequency.setValueAtTime(freq, now);
     if (slideTo) {
-      osc.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime + duration);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
     }
-    gain.gain.setValueAtTime(gainVal, c.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
+    gain.gain.setValueAtTime(gainVal, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
-    gain.connect(c.destination);
-    osc.start();
-    osc.stop(c.currentTime + duration);
+    gain.connect(masterGain);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
+    osc.start(now);
+    osc.stop(now + duration + 0.01);
   }
 
   function startKlezmer() {
@@ -54,10 +90,10 @@ window.ShabbatAudio = (() => {
       const mFreq = MELODY[stepIdx % MELODY.length];
       const bFreq = BASS[stepIdx % BASS.length];
       if (mFreq) {
-        playTone(mFreq, 0.14, 'sawtooth', 0.1);
-        playTone(mFreq * 2, 0.12, 'triangle', 0.045);
+        playTone(mFreq, 0.14, 'sawtooth', 0.095);
+        playTone(mFreq * 2, 0.12, 'triangle', 0.04);
       }
-      if (stepIdx % 2 === 0) playTone(bFreq, 0.16, 'triangle', 0.12);
+      if (stepIdx % 2 === 0) playTone(bFreq, 0.16, 'triangle', 0.11);
       stepIdx++;
     }, 160);
   }
@@ -97,7 +133,6 @@ window.ShabbatAudio = (() => {
 
   function playScore() {
     ensureCtx();
-    // Shofar-like celebratory fanfare
     [293.66, 369.99, 440.00, 587.33].forEach((f, i) => {
       setTimeout(() => playTone(f, 0.22, 'sawtooth', 0.07), i * 90);
     });
@@ -123,10 +158,12 @@ window.ShabbatAudio = (() => {
       return;
     }
 
-    window.speechSynthesis.cancel();
-    // Small delay after cancel() fixes Firefox silently dropping speechSynthesis.speak()
-    setTimeout(() => {
+    const synth = window.speechSynthesis;
+    const doSpeak = () => {
+      if (!selectedVoice) loadVoices();
       const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'en-US';
+      if (selectedVoice) utter.voice = selectedVoice;
       utter.volume = 1.0;
       utter.rate = 1.08;
       utter.pitch = 0.95;
@@ -134,10 +171,16 @@ window.ShabbatAudio = (() => {
       utter.onend = finish;
       utter.onerror = finish;
       if (onStart) onStart();
-      window.speechSynthesis.speak(utter);
-      // Fallback in case Firefox does not fire onend
+      synth.speak(utter);
       setTimeout(finish, Math.min(8000, Math.max(2200, text.length * 75)));
-    }, 50);
+    };
+
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      setTimeout(doSpeak, 40);
+    } else {
+      doSpeak();
+    }
   }
 
   return {
