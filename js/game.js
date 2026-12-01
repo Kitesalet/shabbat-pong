@@ -288,12 +288,14 @@
     },
     onData: (data) => {
       if (data.type === 'hello') {
-        enterGame('online');
+        if (appEl.classList.contains('hidden')) {
+          enterGame('online');
+          showJoinPopup(data.name);
+        }
         if (ShabbatNet.getRole() === 'host') p2LabelEl.textContent = data.name;
         else p1LabelEl.textContent = data.name;
         netStatusEl.textContent = `Connected to ${data.name}!`;
         netStatusEl.classList.add('connected');
-        showJoinPopup(data.name);
       } else if (data.type === 'paddle' && ShabbatNet.getRole() === 'host') {
         state.p2Y = data.y;
       } else if (data.type === 'state' && ShabbatNet.getRole() === 'guest') {
@@ -519,6 +521,7 @@
 
   // Main Update & Render Loop
   let lastTime = performance.now();
+  let lastNetSend = 0;
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
@@ -535,7 +538,10 @@
       if (keys['w'] || keys['W'] || keys['ArrowUp']) state.p2Y -= pSpeed;
       if (keys['s'] || keys['S'] || keys['ArrowDown']) state.p2Y += pSpeed;
       state.p2Y = Math.max(10, Math.min(H - PADDLE_H - 10, state.p2Y));
-      if (ShabbatNet.isConnected()) ShabbatNet.send({ type: 'paddle', y: state.p2Y });
+      if (ShabbatNet.isConnected() && now - lastNetSend > 33) {
+        lastNetSend = now;
+        ShabbatNet.send({ type: 'paddle', y: state.p2Y });
+      }
     } else {
       if (keys['w'] || keys['W']) state.p1Y -= pSpeed;
       if (keys['s'] || keys['S']) state.p1Y += pSpeed;
@@ -636,7 +642,8 @@
         resetBall(p2Scored ? 1 : -1);
       }
 
-      if (mode === 'online' && ShabbatNet.isConnected()) {
+      if (mode === 'online' && ShabbatNet.isConnected() && now - lastNetSend > 33) {
+        lastNetSend = now;
         ShabbatNet.send({
           type: 'state',
           p1Y: state.p1Y,

@@ -1,8 +1,11 @@
-// PeerJS WebRTC P2P Multiplayer Wrapper (Zero-Backend for GitHub Pages)
+// Secure WebSocket (MQTT over WSS) Multiplayer Wrapper — Works in ALL browsers (even with WebRTC disabled)
 window.ShabbatNet = (() => {
-  let peer = null;
-  let conn = null;
+  const BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
+  let client = null;
   let role = null; // 'host' | 'guest'
+  let roomCode = null;
+  let connected = false;
+  let myName = 'Player';
   let onStatusCb = null;
   let onDataCb = null;
   let onConnectedCb = null;
@@ -27,83 +30,103 @@ window.ShabbatNet = (() => {
   }
 
   function disconnect() {
-    if (conn) { try { conn.close(); } catch (_) {} conn = null; }
-    if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
+    if (client) {
+      try { client.end(true); } catch (_) {}
+      client = null;
+    }
     role = null;
+    roomCode = null;
+    connected = false;
     setStatus('Offline');
   }
 
-  const PEER_OPTS = {
-    config: {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
-      ]
+  function pubTopic() {
+    return role === 'host'
+      ? `shabbat-pong/${roomCode}/to-guest`
+      : `shabbat-pong/${roomCode}/to-host`;
+  }
+
+  function subTopic() {
+    return role === 'host'
+      ? `shabbat-pong/${roomCode}/to-host`
+      : `shabbat-pong/${roomCode}/to-guest`;
+  }
+
+  function connectBroker(onReady) {
+    if (typeof mqtt === 'undefined') {
+      setStatus('Network library failed to load');
+      return;
     }
-  };
+    client = mqtt.connect(BROKER_URL, {
+      clientId: 'shabbat_' + Math.random().toString(16).slice(2, 10),
+      clean: true,
+      reconnectPeriod: 2000
+    });
+
+    client.on('connect', () => {
+      client.subscribe(subTopic(), (err) => {
+        if (err) {
+          setStatus('Subscribe error: ' + err.message);
+          return;
+        }
+        onReady();
+      });
+    });
+
+    client.on('message', (_topic, payload) => {
+      try {
+        const data = JSON.parse(payload.toString());
+        if (data.type === 'hello' && !connected) {
+          connected = true;
+          setStatus('Connected! (' + role.toUpperCase() + ')');
+          if (role === 'host') {
+            send({ type: 'hello', name: myName });
+          }
+          if (onConnectedCb) onConnectedCb(role);
+        }
+        if (onDataCb) onDataCb(data);
+      } catch (_) {}
+    });
+
+    client.on('error', (err) => {
+      setStatus('Network error: ' + (err.message || 'Connection failed'));
+    });
+  }
 
   function hostRoom(playerName, onCodeReady) {
     disconnect();
     role = 'host';
-    const roomCode = makeRoomCode();
+    myName = playerName;
+    roomCode = makeRoomCode();
     setStatus('Creating room...');
-    peer = new Peer(roomCode, PEER_OPTS);
 
-    peer.on('open', (id) => {
+    connectBroker(() => {
       setStatus('Waiting for Martin Hoxter to join...');
-      if (onCodeReady) onCodeReady(id);
-    });
-
-    peer.on('connection', (c) => {
-      conn = c;
-      setupConn(playerName);
-    });
-
-    peer.on('error', (err) => {
-      setStatus('Network error: ' + (err.type || err.message));
+      if (onCodeReady) onCodeReady(roomCode);
     });
   }
 
-  function joinRoom(roomCode, playerName) {
+  function joinRoom(code, playerName) {
     disconnect();
     role = 'guest';
+    myName = playerName;
+    roomCode = code.trim().toUpperCase();
     setStatus('Connecting to ' + roomCode + '...');
-    peer = new Peer(PEER_OPTS);
 
-    peer.on('open', () => {
-      conn = peer.connect(roomCode.trim().toUpperCase(), { serialization: 'json' });
-      setupConn(playerName);
-    });
-
-    peer.on('error', (err) => {
-      setStatus('Could not join: ' + (err.type || err.message));
-    });
-  }
-
-  function setupConn(playerName) {
-    conn.on('open', () => {
-      setStatus('Connected! (' + role.toUpperCase() + ')');
-      send({ type: 'hello', name: playerName });
-      if (onConnectedCb) onConnectedCb(role);
-    });
-
-    conn.on('data', (data) => {
-      if (onDataCb) onDataCb(data);
-    });
-
-    conn.on('close', () => {
-      setStatus('Opponent disconnected');
+    connectBroker(() => {
+      setStatus('Joining ' + roomCode + '...');
+      send({ type: 'hello', name: myName });
     });
   }
 
   function send(data) {
-    if (conn && conn.open) {
-      conn.send(data);
+    if (client && client.connected && roomCode) {
+      client.publish(pubTopic(), JSON.stringify(data), { qos: 0 });
     }
   }
 
   function getRole() { return role; }
-  function isConnected() { return Boolean(conn && conn.open); }
+  function isConnected() { return Boolean(client && client.connected && connected); }
 
   return { init, hostRoom, joinRoom, send, disconnect, getRole, isConnected };
 })();
