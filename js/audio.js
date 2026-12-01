@@ -6,16 +6,16 @@ window.ShabbatAudio = (() => {
   let klezmerTimer = null;
   let stepIdx = 0;
 
-  // D Freygish (Ahava Rabbah) scale frequencies: D4, Eb4, F#4, G4, A4, Bb4, C5, D5
+  // Expressive D Freygish (Ahava Rabbah) Klezmer-style melody
   const MELODY = [
-    293.66, 369.99, 392.00, 440.00,
-    466.16, 440.00, 392.00, 369.99,
-    311.13, 369.99, 392.00, 311.13,
-    293.66, 293.66, 440.00, 587.33,
-    523.25, 466.16, 440.00, 392.00,
-    466.16, 440.00, 369.99, 311.13,
-    293.66, 369.99, 440.00, 369.99,
-    293.66, 0, 293.66, 0
+    293.66, 293.66, 369.99, 392.00,
+    440.00, 466.16, 440.00, 392.00,
+    369.99, 392.00, 440.00, 369.99,
+    311.13, 293.66, 293.66, 0,
+    440.00, 440.00, 466.16, 523.25,
+    587.33, 523.25, 466.16, 440.00,
+    392.00, 440.00, 392.00, 369.99,
+    311.13, 293.66, 587.33, 0
   ];
   const BASS = [146.83, 220.00, 146.83, 220.00, 155.56, 220.00, 146.83, 220.00];
 
@@ -53,10 +53,13 @@ window.ShabbatAudio = (() => {
       if (!musicEnabled) return;
       const mFreq = MELODY[stepIdx % MELODY.length];
       const bFreq = BASS[stepIdx % BASS.length];
-      if (mFreq) playTone(mFreq, 0.16, 'sawtooth', 0.035);
-      if (stepIdx % 2 === 0) playTone(bFreq, 0.18, 'triangle', 0.05);
+      if (mFreq) {
+        playTone(mFreq, 0.14, 'sawtooth', 0.1);
+        playTone(mFreq * 2, 0.12, 'triangle', 0.045);
+      }
+      if (stepIdx % 2 === 0) playTone(bFreq, 0.16, 'triangle', 0.12);
       stepIdx++;
-    }, 185);
+    }, 160);
   }
 
   function stopKlezmer() {
@@ -114,8 +117,9 @@ window.ShabbatAudio = (() => {
     }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
-    utter.rate = 1.05;
-    utter.pitch = 0.92;
+    utter.volume = 1.0;
+    utter.rate = 1.08;
+    utter.pitch = 0.95;
     utter.onstart = () => { if (onStart) onStart(); };
     utter.onend = () => { if (onEnd) onEnd(); };
     utter.onerror = () => { if (onEnd) onEnd(); };
