@@ -110,20 +110,34 @@ window.ShabbatAudio = (() => {
   }
 
   function speak(text, onStart, onEnd) {
+    let ended = false;
+    const finish = () => {
+      if (ended) return;
+      ended = true;
+      if (onEnd) onEnd();
+    };
+
     if (!ttsEnabled || !('speechSynthesis' in window)) {
       if (onStart) onStart();
-      setTimeout(() => { if (onEnd) onEnd(); }, Math.min(3200, Math.max(1400, text.length * 45)));
+      setTimeout(finish, Math.min(3200, Math.max(1400, text.length * 45)));
       return;
     }
+
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.volume = 1.0;
-    utter.rate = 1.08;
-    utter.pitch = 0.95;
-    utter.onstart = () => { if (onStart) onStart(); };
-    utter.onend = () => { if (onEnd) onEnd(); };
-    utter.onerror = () => { if (onEnd) onEnd(); };
-    window.speechSynthesis.speak(utter);
+    // Small delay after cancel() fixes Firefox silently dropping speechSynthesis.speak()
+    setTimeout(() => {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.volume = 1.0;
+      utter.rate = 1.08;
+      utter.pitch = 0.95;
+      utter.onstart = () => { if (onStart) onStart(); };
+      utter.onend = finish;
+      utter.onerror = finish;
+      if (onStart) onStart();
+      window.speechSynthesis.speak(utter);
+      // Fallback in case Firefox does not fire onend
+      setTimeout(finish, Math.min(8000, Math.max(2200, text.length * 75)));
+    }, 50);
   }
 
   return {

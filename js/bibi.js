@@ -1,4 +1,11 @@
 // South Park-style Split-Head Bibi Renderer & Quips
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) {
+    this.rect(x, y, w, h);
+    return this;
+  };
+}
+
 window.BibiRenderer = (() => {
   const img = new Image();
   let loaded = false;

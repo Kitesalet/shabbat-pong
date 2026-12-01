@@ -33,12 +33,21 @@ window.ShabbatNet = (() => {
     setStatus('Offline');
   }
 
+  const PEER_OPTS = {
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    }
+  };
+
   function hostRoom(playerName, onCodeReady) {
     disconnect();
     role = 'host';
     const roomCode = makeRoomCode();
     setStatus('Creating room...');
-    peer = new Peer(roomCode);
+    peer = new Peer(roomCode, PEER_OPTS);
 
     peer.on('open', (id) => {
       setStatus('Waiting for Martin Hoxter to join...');
@@ -59,10 +68,10 @@ window.ShabbatNet = (() => {
     disconnect();
     role = 'guest';
     setStatus('Connecting to ' + roomCode + '...');
-    peer = new Peer();
+    peer = new Peer(PEER_OPTS);
 
     peer.on('open', () => {
-      conn = peer.connect(roomCode.trim().toUpperCase(), { reliable: false });
+      conn = peer.connect(roomCode.trim().toUpperCase(), { serialization: 'json' });
       setupConn(playerName);
     });
 
